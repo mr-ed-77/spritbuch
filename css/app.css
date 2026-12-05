@@ -296,12 +296,37 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .vset-head { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .vset-head .dot { width: 12px; height: 12px; border-radius: 50%; }
 
+/* ---------- Hilfe ---------- */
+.help-btn {
+  flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary);
+  font-weight: 700; text-decoration: none;
+  order: 2; margin-left: auto;            /* mobil: rechts neben dem Logo, Fahrzeuge darunter */
+}
+.vehicle-switch { order: 3; }
+@media (min-width: 561px) { .help-btn { order: 4; margin-left: 0; } } /* Desktop: ganz rechts */
+.vehicle-switch[hidden] + .help-btn { margin-left: auto; }
+.help-btn:hover { color: var(--accent); border-color: var(--accent); }
+.help a { color: var(--accent); }
+.help p, .help li { line-height: 1.5; }
+.help ul, .help ol { padding-left: 22px; margin: 8px 0; }
+.help li + li { margin-top: 6px; }
+.faq summary {
+  cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-size: 1.3rem; font-weight: 400; color: var(--text-secondary); line-height: 1; }
+.faq[open] summary::after { content: "−"; }
+.faq[open] summary { margin-bottom: 8px; }
+.formula { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-weight: 600; text-align: center; }
+.derived-sample { color: var(--accent); font-weight: 600; }
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: calc(var(--nav-h) + var(--safe-b) + 14px); transform: translateX(-50%) translateY(20px);
   background: var(--text-primary); color: var(--surface-1); padding: 11px 16px; border-radius: 12px;
   font-size: .93rem; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60;
-  display: flex; gap: 12px; align-items: center; max-width: calc(100vw - 32px);
+  display: flex; gap: 12px; align-items: center; width: max-content; max-width: calc(100vw - 32px);
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
 .toast button { background: none; border: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }

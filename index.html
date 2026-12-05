@@ -24,6 +24,7 @@
       <span>Spritbuch</span>
     </div>
     <div class="vehicle-switch" id="vehicleSwitch" role="tablist" aria-label="Fahrzeug wählen"></div>
+    <a class="help-btn" href="#help" aria-label="Hilfe" title="Hilfe">?</a>
   </header>
 
   <main id="app">
@@ -149,7 +150,141 @@
           <button class="btn danger" id="btnReset" type="button">Alle Daten löschen</button>
         </div>
       </div>
+      <div class="card"><a class="btn" href="#help" style="width:100%">Hilfe &amp; Anleitung öffnen</a></div>
       <p class="muted center small" id="versionInfo"></p>
+    </section>
+
+    <!-- ===================== HILFE ===================== -->
+    <section class="view help" id="view-help" data-view="help" aria-labelledby="h-help" hidden>
+      <h1 id="h-help" class="section-title">Hilfe &amp; Anleitung</h1>
+
+      <div class="card">
+        <p style="margin-top:0"><strong>Spritbuch</strong> berechnet den Verbrauch deiner Autos aus deinen Tankungen. Du gibst beim Tanken nur drei Dinge ein:</p>
+        <ol class="steps">
+          <li><strong>Kilometer:</strong> den aktuellen km-Stand <em>oder</em> die gefahrenen km seit der letzten Tankung (Tageskilometerzähler)</li>
+          <li><strong>Liter</strong> laut Zapfsäule</li>
+          <li><strong>Betrag</strong> in € (optional, für Kosten und Spritpreis)</li>
+        </ol>
+        <p style="margin-bottom:0">Den Rest rechnet die App aus und zeigt dir vor dem Speichern, was sie angenommen hat.</p>
+      </div>
+
+      <details class="card faq" open>
+        <summary>Schnellstart</summary>
+        <ol class="steps">
+          <li>Unter <a href="#settings">Einstellungen</a> deine Fahrzeuge anlegen und benennen. Das <strong>Tankvolumen</strong> ist optional, verbessert aber die Fehlererkennung.</li>
+          <li>Beim nächsten Tanken auf <a href="#add">Tanken</a>, oben das Fahrzeug wählen und die Werte eintragen.</li>
+          <li>„Weiter zur Prüfung“ antippen, die Berechnung kontrollieren und speichern.</li>
+          <li>In der <a href="#dash">Übersicht</a> Verbrauch, Kosten und Entwicklung ansehen.</li>
+        </ol>
+        <p class="muted small">Tipp: Installiere die App auf dem Startbildschirm (siehe unten), dann ist sie an der Zapfsäule mit einem Tipp offen – auch ohne Netz.</p>
+      </details>
+
+      <details class="card faq">
+        <summary>Die erste Tankung – sofort einen Verbrauch erhalten</summary>
+        <p>Für einen Verbrauch braucht man immer zwei Punkte: die letzte und die aktuelle Tankung. Bei der ersten Tankung eines Fahrzeugs fragt die App deshalb <strong>beide Werte</strong> ab:</p>
+        <ul>
+          <li><strong>Aktueller km-Stand</strong> (Pflicht)</li>
+          <li><strong>Gefahrene km seit der letzten Tankung</strong> – also der Tageskilometerzähler, falls du ihn beim letzten Tanken zurückgesetzt hast</li>
+        </ul>
+        <p>Daraus berechnet die App, bei welchem km-Stand du zuletzt getankt hast, und legt dort einen <strong>Startpunkt</strong> an. Damit steht der Verbrauch schon bei der ersten Eingabe fest.</p>
+        <p>Wichtig: Das funktioniert nur, wenn beim letzten Mal <strong>vollgetankt</strong> wurde. Wenn nicht, schalte „Beim letzten Tanken wurde vollgetankt“ aus. Den ersten Verbrauch gibt es dann ab der nächsten Volltankung.</p>
+        <p class="muted small">Kennst du die Tageskilometer nicht, lass das Feld leer. Die erste Tankung ist dann nur der Startpunkt.</p>
+      </details>
+
+      <details class="card faq">
+        <summary>km-Stand oder gefahrene km – was soll ich eingeben?</summary>
+        <p>Was du gerade vor Augen hast. Mit dem Umschalter über dem Eingabefeld wählst du:</p>
+        <ul>
+          <li><strong>km-Stand:</strong> Die App rechnet die gefahrenen km seit der letzten Tankung aus.</li>
+          <li><strong>Gefahrene km:</strong> Die App rechnet den neuen km-Stand aus. Ideal, wenn du den Tageskilometerzähler bei jedem Tanken auf 0 stellst.</li>
+        </ul>
+        <p>Die App merkt sich deine Wahl pro Fahrzeug. Das Ergebnis siehst du schon beim Tippen unter dem Feld. Im Prüf-Dialog sind <span class="derived-sample">blau</span> markierte Werte berechnet.</p>
+        <p class="muted small">Zahlen kannst du mit oder ohne Tausenderpunkt eingeben, Komma oder Punkt als Dezimalzeichen – „45.850“, „45850“ und „6,5“ funktionieren.</p>
+      </details>
+
+      <details class="card faq">
+        <summary>Der Prüf-Dialog „Stimmt das so?“</summary>
+        <p>Vor dem Speichern zeigt die App alle Werte und das Ergebnis. Zusätzlich prüft sie, ob alles plausibel ist, und warnt z.&nbsp;B. bei:</p>
+        <ul>
+          <li><strong>sehr niedrigem Verbrauch</strong> oder <strong>mehr km, als eine Tankfüllung reicht</strong> → wahrscheinlich wurde eine Tankung vergessen</li>
+          <li><strong>sehr hohem Verbrauch</strong> → Tippfehler beim km-Stand, oder war die letzte Tankung nicht voll?</li>
+          <li>mehr Litern als ins <strong>Tankvolumen</strong> passen</li>
+          <li>einem ungewöhnlichen <strong>Literpreis</strong> (Liter und Betrag vertauscht?)</li>
+          <li>einem bereits erfassten <strong>km-Stand</strong> oder einem Datum, das nicht zum km-Stand passt</li>
+        </ul>
+        <p>Als Vergleich dient dein bisheriger Durchschnitt. Solange es den noch nicht gibt, nimmt die App typische Werte für die Kraftstoffart.</p>
+      </details>
+
+      <details class="card faq">
+        <summary>Ich habe vergessen, eine Tankung einzutragen</summary>
+        <p>Kein Problem. Du hast zwei Möglichkeiten:</p>
+        <ol class="steps">
+          <li><strong>Lücke markieren:</strong> Im Prüf-Dialog „Ich habe eine Tankung vergessen“ wählen. Die gefahrenen km zählen weiter zur Fahrleistung, der betroffene Abschnitt fließt aber <em>nicht</em> in den Verbrauch ein. So bleibt dein Durchschnitt korrekt.</li>
+          <li><strong>Nachtragen:</strong> Kennst du den km-Stand der vergessenen Tankung (z.&nbsp;B. vom Tankbeleg), trag sie ganz normal mit diesem km-Stand ein. Die App sortiert sie richtig ein und <strong>schließt eine markierte Lücke automatisch</strong>.</li>
+        </ol>
+        <p class="muted small">Eine Lücke lässt sich auch später im Verlauf beim Bearbeiten einer Tankung setzen oder entfernen.</p>
+      </details>
+
+      <details class="card faq">
+        <summary>Nicht vollgetankt (Teilbetankung)</summary>
+        <p>Unter „Weitere Angaben“ den Schalter <strong>Vollgetankt</strong> ausschalten. Für eine Teilbetankung lässt sich kein eigener Verbrauch berechnen. Ihre Liter werden bei der nächsten Volltankung mit eingerechnet. Dadurch bleibt das Ergebnis genau.</p>
+      </details>
+
+      <details class="card faq">
+        <summary>Wie wird der Verbrauch berechnet?</summary>
+        <p>Nach der <strong>Voll-zu-Voll-Methode</strong>, wie sie auch Fachzeitschriften verwenden:</p>
+        <p class="formula">Verbrauch = getankte Liter seit der letzten Volltankung ÷ gefahrene km × 100</p>
+        <p>Beim Volltanken füllst du genau die Menge nach, die seit dem letzten Volltanken verbraucht wurde. Ein „Abschnitt“ reicht immer von Volltankung zu Volltankung, Teilbetankungen dazwischen werden addiert.</p>
+        <p>Der <strong>Durchschnitt</strong> ist kein Mittelwert der Einzelwerte, sondern alle Liter ÷ alle km der gültigen Abschnitte. Lange Strecken zählen also entsprechend mehr.</p>
+        <p><strong>Kosten je 100 km</strong> = Ø-Verbrauch × Ø-Literpreis.</p>
+      </details>
+
+      <details class="card faq">
+        <summary>Die Übersicht (Dashboards)</summary>
+        <ul>
+          <li><strong>Durchschnittsverbrauch</strong> im gewählten Zeitraum (6, 12, 24 Monate oder alles)</li>
+          <li><strong>Letzter Verbrauch</strong> mit Abweichung zum Durchschnitt (▲ mehr, ▼ weniger)</li>
+          <li><strong>Kosten je 100 km</strong>, <strong>Ø Spritpreis</strong>, gefahrene km, Tankkosten, getankte Liter</li>
+          <li>Diagramme: Verbrauch je Tankung, Tankkosten und km pro Monat, Spritpreis-Verlauf</li>
+          <li><strong>Vergleich</strong> (ab zwei Fahrzeugen): alle Autos nebeneinander</li>
+        </ul>
+        <p class="muted small">Fahre mit der Maus über ein Diagramm oder tippe darauf, um die genauen Werte zu sehen.</p>
+      </details>
+
+      <details class="card faq">
+        <summary>Mehrere Fahrzeuge</summary>
+        <p>Unter <a href="#settings">Einstellungen</a> legst du bis zu 8 Fahrzeuge an, benennst sie und löschst sie wieder. Jedes Fahrzeug hat eine feste Farbe, die überall in der App gleich bleibt. Zwischen den Fahrzeugen wechselst du oben über die farbigen Schaltflächen.</p>
+      </details>
+
+      <details class="card faq">
+        <summary>Tankung korrigieren oder löschen</summary>
+        <p>Im <a href="#list">Verlauf</a> eine Tankung antippen. Du kannst alle Werte ändern oder sie löschen. Nach dem Löschen oder Speichern kannst du kurz unten auf „Rückgängig“ tippen.</p>
+      </details>
+
+      <details class="card faq">
+        <summary>Als App installieren</summary>
+        <ul>
+          <li><strong>Android (Chrome):</strong> Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“</li>
+          <li><strong>iPhone/iPad (Safari):</strong> Teilen-Symbol □↑ → „Zum Home-Bildschirm“</li>
+          <li><strong>Windows/Mac (Chrome, Edge):</strong> Installations-Symbol rechts in der Adressleiste</li>
+        </ul>
+        <p>Danach startet Spritbuch wie eine normale App und funktioniert auch <strong>offline</strong>. Gibt es eine neue Version, erscheint unten der Hinweis „Neue Version verfügbar“.</p>
+      </details>
+
+      <details class="card faq">
+        <summary>Wo sind meine Daten? (Datenschutz &amp; Backup)</summary>
+        <p>Alle Daten bleiben <strong>nur auf deinem Gerät</strong> im Speicher des Browsers. Es gibt keinen Server, kein Konto und kein Tracking.</p>
+        <p>Das heißt aber auch: Löschst du die Browserdaten oder wechselst das Handy, sind die Daten weg. Erstelle daher ab und zu unter <a href="#settings">Einstellungen</a> ein <strong>Backup (JSON)</strong>. Mit „Backup importieren“ holst du es auf jedem Gerät zurück, so kannst du auch auf ein neues Handy umziehen.</p>
+        <p>Der <strong>CSV-Export</strong> lässt sich direkt in Excel oder LibreOffice öffnen.</p>
+        <p class="muted small">Die Daten werden nicht zwischen Geräten synchronisiert. Auf dem Handy und am PC hast du also jeweils eigene Daten.</p>
+      </details>
+
+      <details class="card faq">
+        <summary>Ausprobieren ohne eigene Daten</summary>
+        <p>Unter <a href="#settings">Einstellungen</a> → „Beispieldaten laden“ füllt die App 18 Monate mit Beispieltankungen für zwei Autos, inklusive einer vergessenen Tankung und einer Teilbetankung. Mit „Alle Daten löschen“ startest du danach frisch.</p>
+      </details>
+
+      <p class="muted center small">Spritbuch ist Open Source · <a href="https://github.com/mr-ed-77/spritbuch" target="_blank" rel="noopener">Quellcode &amp; Feedback auf GitHub</a></p>
     </section>
   </main>
 

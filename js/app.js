@@ -6,7 +6,7 @@ import {
 } from './calc.js';
 import { lineChart, columnChart, hideTip } from './charts.js';
 
-export const APP_VERSION = '1.1.1';
+export const APP_VERSION = '1.2.0';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -47,7 +47,7 @@ function renderVehicleSwitch() {
   const s = store.get();
   const box = $('#vehicleSwitch');
   if (s.vehicles.length < 2) compare = false;
-  box.hidden = view === 'settings' || s.vehicles.length < 2;
+  box.hidden = view === 'settings' || view === 'help' || s.vehicles.length < 2;
   const chips = s.vehicles.map(v => `
     <button class="vchip" role="tab" data-vid="${v.id}" aria-selected="${!(view === 'dash' && compare) && v.id === s.prefs.vehicleId}">
       <span class="dot" style="background:${vColor(v.id)}"></span>${esc(v.name)}</button>`);
