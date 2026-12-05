@@ -49,6 +49,23 @@
           <div class="hint" id="kmHint" aria-live="polite"></div>
         </div>
 
+        <!-- Nur bei der ersten Tankung eines Fahrzeugs: km-Stand UND gefahrene km -->
+        <div class="first-block" id="firstBlock" hidden>
+          <div class="field">
+            <label for="inKm2" id="lblKm2">Gefahrene km seit der letzten Tankung</label>
+            <div class="input-unit">
+              <input id="inKm2" name="km2" inputmode="decimal" enterkeyhint="next">
+              <span class="unit">km</span>
+            </div>
+            <div class="hint" id="km2Hint"></div>
+          </div>
+          <label class="switch" id="prevFullWrap">
+            <input type="checkbox" id="inPrevFull" checked>
+            <span class="switch-ui" aria-hidden="true"></span>
+            <span>Beim letzten Tanken wurde vollgetankt</span>
+          </label>
+        </div>
+
         <div class="row2">
           <div class="field">
             <label for="inLiters">Getankt</label>

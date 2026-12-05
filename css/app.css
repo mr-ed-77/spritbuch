@@ -10,10 +10,9 @@
   --text-secondary: #666666;
   --accent: #1b64be;
   --accent-ink: #ffffff;
-  --series-1: #257de0;   /* Fahrzeug 1 – blau */
-  --series-2: #f47230;   /* Fahrzeug 2 – orange */
-  --series-1-wash: rgba(37, 125, 224, .10);
-  --series-2-wash: rgba(244, 114, 48, .10);
+  /* Fahrzeugfarben – feste Reihenfolge, farbfehlsichtig geprüft */
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
   --ref: #9c9c9c;
   --good: #0a7d2c;
   --warn: #a35f00;
@@ -40,10 +39,8 @@
     --text-secondary: #9c9c9c;
     --accent: #338ced;
     --accent-ink: #0b0b0b;
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --series-1-wash: rgba(51, 140, 237, .12);
-    --series-2-wash: rgba(231, 102, 36, .12);
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
     --ref: #6f6f6f;
     --good: #3ccf63;
     --warn: #f2b24a;
@@ -125,6 +122,8 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
 .form-error { color: var(--bad); font-weight: 500; min-height: 0; }
 .form-error:empty { display: none; }
 
+.first-block { display: flex; flex-direction: column; gap: 8px; border-left: 3px solid var(--accent); padding-left: 12px; }
+.last-info a { color: var(--accent); }
 .last-info {
   background: var(--info-bg); border-radius: 10px; padding: 10px 12px; font-size: .92rem;
 }
@@ -136,7 +135,7 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
   padding: 9px 10px; border-radius: 8px; cursor: pointer;
 }
 .seg-btn[aria-checked="true"] { background: var(--surface-1); color: var(--text-primary); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-.seg.small .seg-btn { padding: 6px 8px; font-size: .85rem; }
+.seg.small .seg-btn { padding: 6px 10px; font-size: .85rem; white-space: nowrap; flex: none; }
 
 details.more summary { cursor: pointer; color: var(--accent); font-weight: 500; padding: 4px 0; }
 details.more[open] summary { margin-bottom: 12px; }

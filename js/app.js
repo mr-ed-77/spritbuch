@@ -1,19 +1,20 @@
 // Spritbuch – Haupt-App
-import { store, uid } from './store.js';
+import { store, uid, MAX_VEHICLES } from './store.js';
 import {
   analyze, stats, preview, parseNum, today, monthsAgo,
   fmtKm, fmtL, fmtEur, fmtPrice, fmtCons, fmtDate, fmtMonth, fmtMonthLong, fmtNum0, fmtNum1, fmtNum2,
 } from './calc.js';
 import { lineChart, columnChart, hideTip } from './charts.js';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FUELS = ['Benzin', 'Diesel', 'Autogas', 'Sonstiges'];
 
-const vColor = id => store.get().vehicles.findIndex(v => v.id === id) === 1 ? 'var(--series-2)' : 'var(--series-1)';
-const vWash = id => store.get().vehicles.findIndex(v => v.id === id) === 1 ? 'var(--series-2-wash)' : 'var(--series-1-wash)';
+// Farbe folgt dem Fahrzeug (fester Slot), nicht seiner Position in der Liste
+const vColor = id => `var(--series-${(store.vehicle(id)?.color ?? 0) + 1})`;
+const vWash = id => `color-mix(in srgb, ${vColor(id)} 10%, transparent)`;
 const curVehicle = () => store.vehicle(store.get().prefs.vehicleId) ?? store.get().vehicles[0];
 
 let view = 'add';
@@ -45,13 +46,13 @@ function render() {
 function renderVehicleSwitch() {
   const s = store.get();
   const box = $('#vehicleSwitch');
-  const showSwitch = view !== 'settings';
-  box.hidden = !showSwitch;
+  if (s.vehicles.length < 2) compare = false;
+  box.hidden = view === 'settings' || s.vehicles.length < 2;
   const chips = s.vehicles.map(v => `
     <button class="vchip" role="tab" data-vid="${v.id}" aria-selected="${!(view === 'dash' && compare) && v.id === s.prefs.vehicleId}">
       <span class="dot" style="background:${vColor(v.id)}"></span>${esc(v.name)}</button>`);
   if (view === 'dash') chips.push(`<button class="vchip" role="tab" data-vid="cmp" aria-selected="${compare}">
-      <span class="dot" style="background:linear-gradient(90deg,var(--series-1) 50%,var(--series-2) 50%)"></span>Vergleich</button>`);
+      <span class="dot" style="background:conic-gradient(${s.vehicles.map((v, i, a) => `${vColor(v.id)} ${i / a.length * 100}% ${(i + 1) / a.length * 100}%`).join(',')})"></span>Vergleich</button>`);
   box.innerHTML = chips.join('');
   $$('.vchip', box).forEach(b => b.addEventListener('click', () => {
     if (b.dataset.vid === 'cmp') { compare = true; render(); return; }
@@ -68,10 +69,12 @@ const form = $('#addForm');
 const inKm = $('#inKm'), inLiters = $('#inLiters'), inCost = $('#inCost'), inDate = $('#inDate'), inFull = $('#inFull'), inNote = $('#inNote');
 let formVehicle = null;
 
+const inKm2 = $('#inKm2'), inPrevFull = $('#inPrevFull');
+
 function lastEntry(vid) { return store.entriesFor(vid).at(-1) ?? null; }
 function getMode(vid) {
-  const m = store.get().prefs.mode[vid] ?? 'odo';
-  return lastEntry(vid) ? m : 'odo'; // ohne vorherige Tankung nur km-Stand möglich
+  const p = store.get().prefs;
+  return p.mode[vid] ?? p.lastMode ?? 'odo';
 }
 
 function renderAdd() {
@@ -80,16 +83,27 @@ function renderAdd() {
   if (!inDate.value) inDate.value = today();
   const last = lastEntry(v.id);
   const st = stats(store.entriesFor(v.id));
+  const s = store.get();
+  const welcome = !s.entries.length
+    ? `<br><span class="muted">Mehrere Fahrzeuge? Unter <a href="#settings">Einstellungen</a> kannst du weitere anlegen und benennen.</span>` : '';
   $('#lastInfo').innerHTML = last
     ? `Letzte Tankung <strong>${esc(v.name)}</strong>: ${fmtDate(last.date)} · <strong>${fmtKm(last.odo)}</strong>${st.avgCons != null ? ` · Ø ${fmtCons(st.avgCons)}` : ''}`
-    : `Erste Tankung für <strong>${esc(v.name)}</strong> – gib den aktuellen km-Stand ein.`;
+    : `Erste Tankung für <strong>${esc(v.name)}</strong>. Gib den aktuellen km-Stand <em>und</em> – falls bekannt – die gefahrenen km seit der letzten Tankung (Tageskilometerzähler) ein. Dann berechne ich den Verbrauch sofort.${welcome}`;
   const mode = getMode(v.id);
-  $$('#addForm .seg-btn').forEach(b => {
-    b.setAttribute('aria-checked', b.dataset.mode === mode);
-    b.disabled = !last && b.dataset.mode === 'trip';
-  });
-  $('#lblKm').textContent = mode === 'odo' ? 'Aktueller km-Stand' : 'Gefahrene km seit letzter Tankung';
-  inKm.placeholder = mode === 'odo' ? (last ? `größer als ${fmtNum0(last.odo)}` : 'z. B. 45 850') : 'z. B. 650';
+  $$('#addForm .seg-btn').forEach(b => b.setAttribute('aria-checked', b.dataset.mode === mode));
+  // Erste Tankung: beide Werte abfragen
+  $('#firstBlock').hidden = !!last;
+  if (!last) {
+    $('#lblKm').textContent = mode === 'odo' ? 'Aktueller km-Stand' : 'Gefahrene km seit der letzten Tankung';
+    $('#lblKm2').innerHTML = mode === 'odo' ? 'Gefahrene km seit der letzten Tankung <small>(Tageskilometer, optional)</small>' : 'Aktueller km-Stand';
+    inKm.placeholder = mode === 'odo' ? 'z. B. 45 850' : 'z. B. 650';
+    inKm2.placeholder = mode === 'odo' ? 'z. B. 650' : 'z. B. 45 850';
+    inKm2.required = mode === 'trip';
+  } else {
+    $('#lblKm').textContent = mode === 'odo' ? 'Aktueller km-Stand' : 'Gefahrene km seit der letzten Tankung';
+    inKm.placeholder = mode === 'odo' ? `größer als ${fmtNum0(last.odo)}` : 'z. B. 650';
+    inKm2.required = false;
+  }
   updateHints();
 }
 
@@ -97,39 +111,59 @@ $$('#addForm .seg-btn').forEach(b => b.addEventListener('click', () => {
   const v = curVehicle();
   const old = getMode(v.id);
   if (old === b.dataset.mode) return;
-  // Eingegebenen Wert umrechnen, damit nichts verloren geht
+  // Eingegebene Werte mitnehmen, damit nichts verloren geht
   const last = lastEntry(v.id);
-  const n = parseNum(inKm.value, true);
-  if (last && isFinite(n)) inKm.value = b.dataset.mode === 'trip' ? fmtNum0(n - last.odo).replace(/\./g, '') : String(last.odo + n);
+  if (!last) {
+    [inKm.value, inKm2.value] = [inKm2.value, inKm.value];
+  } else {
+    const n = parseNum(inKm.value, true);
+    if (isFinite(n)) inKm.value = b.dataset.mode === 'trip' ? String(n - last.odo) : String(last.odo + n);
+  }
   store.setMode(v.id, b.dataset.mode);
   inKm.focus();
 }));
+
+/** Liest die km-Felder und liefert {odo, trip} (trip nur bei erster Tankung optional). */
+function readKm(last, mode) {
+  const a = parseNum(inKm.value, true);
+  if (last) return mode === 'odo' ? { odo: a, trip: a - last.odo } : { odo: last.odo + a, trip: a };
+  const b = inKm2.value.trim() ? parseNum(inKm2.value, true) : NaN;
+  return mode === 'odo' ? { odo: a, trip: b } : { odo: b, trip: a };
+}
 
 function updateHints() {
   const v = curVehicle();
   const last = lastEntry(v.id);
   const mode = getMode(v.id);
-  const n = parseNum(inKm.value, true);
-  const hint = $('#kmHint');
-  hint.className = 'hint';
-  if (!isFinite(n)) hint.innerHTML = last ? (mode === 'odo' ? 'Ich berechne daraus die gefahrenen Kilometer.' : 'Ich berechne daraus den neuen km-Stand.') : '';
-  else if (last) {
-    if (mode === 'odo') {
-      const km = n - last.odo;
-      if (km <= 0) { hint.className = 'hint warn'; hint.innerHTML = `Liegt vor der letzten Tankung (${fmtKm(last.odo)}) – wird als Nachtrag einsortiert.`; }
-      else hint.innerHTML = `→ <strong>${fmtKm(km)}</strong> seit der letzten Tankung`;
-    } else {
-      if (n <= 0) { hint.className = 'hint bad'; hint.textContent = 'Bitte eine positive Strecke angeben.'; }
-      else hint.innerHTML = `→ neuer km-Stand <strong>${fmtKm(last.odo + n)}</strong>`;
+  const hint = $('#kmHint'), hint2 = $('#km2Hint');
+  hint.className = 'hint'; hint2.className = 'hint';
+  hint.innerHTML = ''; hint2.innerHTML = '';
+  const { odo, trip } = readKm(last, mode);
+  if (last) {
+    if (!inKm.value.trim()) hint.innerHTML = mode === 'odo' ? 'Ich berechne daraus die gefahrenen Kilometer.' : 'Ich berechne daraus den neuen km-Stand.';
+    else if (mode === 'odo' && isFinite(odo)) {
+      if (trip <= 0) { hint.className = 'hint warn'; hint.innerHTML = `Liegt vor der letzten Tankung (${fmtKm(last.odo)}) – wird als Nachtrag einsortiert.`; }
+      else hint.innerHTML = `→ <strong>${fmtKm(trip)}</strong> seit der letzten Tankung`;
+    } else if (mode === 'trip' && isFinite(trip)) {
+      if (trip <= 0) { hint.className = 'hint bad'; hint.textContent = 'Bitte eine positive Strecke angeben.'; }
+      else hint.innerHTML = `→ neuer km-Stand <strong>${fmtKm(odo)}</strong>`;
     }
-  } else hint.textContent = '';
-
+  } else {
+    $('#prevFullWrap').hidden = !(trip > 0);
+    if (odo > 0 && trip > 0) {
+      if (trip >= odo) { hint2.className = 'hint bad'; hint2.textContent = 'Die gefahrenen km sind größer als der km-Stand.'; }
+      else hint2.innerHTML = `→ letzte Tankung war bei <strong>${fmtKm(odo - trip)}</strong>`;
+    } else if (mode === 'odo' && !(trip > 0)) {
+      hint2.textContent = 'Leer lassen, wenn unbekannt – dann gibt es den ersten Verbrauch ab der nächsten Tankung.';
+    }
+  }
   const l = parseNum(inLiters.value), c = parseNum(inCost.value);
   $('#priceHint').innerHTML = l > 0 && c > 0 ? `→ Literpreis <strong>${fmtPrice(c / l)}</strong>` : '';
 }
-[inKm, inLiters, inCost].forEach(i => i.addEventListener('input', updateHints));
+[inKm, inKm2, inLiters, inCost].forEach(i => i.addEventListener('input', updateHints));
 // Enter springt ins nächste Feld
-inKm.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inLiters.focus(); } });
+inKm.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ($('#firstBlock').hidden ? inLiters : inKm2).focus(); } });
+inKm2.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inLiters.focus(); } });
 inLiters.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inCost.focus(); } });
 
 form.addEventListener('submit', e => {
@@ -137,33 +171,47 @@ form.addEventListener('submit', e => {
   const v = curVehicle();
   const last = lastEntry(v.id);
   const mode = getMode(v.id);
-  const n = parseNum(inKm.value, true);
+  const { odo, trip } = readKm(last, mode);
   const liters = parseNum(inLiters.value);
   const costRaw = inCost.value.trim();
   const cost = costRaw ? parseNum(costRaw) : null;
   const err = $('#formError');
   err.textContent = '';
-  if (!isFinite(n) || n <= 0) { err.textContent = mode === 'odo' ? 'Bitte den km-Stand eingeben.' : 'Bitte die gefahrenen Kilometer eingeben.'; inKm.focus(); return; }
-  if (!isFinite(liters) || liters <= 0) { err.textContent = 'Bitte die getankten Liter eingeben.'; inLiters.focus(); return; }
-  if (costRaw && !isFinite(cost)) { err.textContent = 'Der Betrag ist keine gültige Zahl.'; inCost.focus(); return; }
-  const odo = mode === 'odo' ? n : last.odo + n;
-  const candidate = { odo, liters, cost, full: inFull.checked, gap: false, date: inDate.value || today(), note: inNote.value.trim() };
-  openConfirm(v, candidate, mode);
+  const fail = (msg, el) => { err.textContent = msg; el.focus(); };
+  const odoInput = !last && mode === 'trip' ? inKm2 : inKm;
+  const tripInput = !last && mode === 'odo' ? inKm2 : inKm;
+  if (mode === 'trip' && !(trip > 0)) return fail('Bitte die gefahrenen Kilometer eingeben.', tripInput);
+  if (!(odo > 0)) return fail(!last && mode === 'trip' ? 'Bitte zusätzlich den aktuellen km-Stand eingeben.' : 'Bitte den km-Stand eingeben.', odoInput);
+  if (!last && inKm2.value.trim() && !(trip > 0)) return fail('Die gefahrenen km sind keine gültige Zahl.', inKm2);
+  if (!last && trip >= odo) return fail('Die gefahrenen km sind größer als der km-Stand.', tripInput);
+  if (!isFinite(liters) || liters <= 0) return fail('Bitte die getankten Liter eingeben.', inLiters);
+  if (costRaw && !isFinite(cost)) return fail('Der Betrag ist keine gültige Zahl.', inCost);
+  const date = inDate.value || today();
+  const candidate = { odo, liters, cost, full: inFull.checked, gap: false, date, note: inNote.value.trim() };
+  // Erste Tankung mit Tageskilometern: berechneter Startpunkt = km-Stand der letzten (nicht erfassten) Tankung
+  const start = !last && trip > 0
+    ? { id: '__start__', vehicleId: v.id, date, odo: odo - trip, liters: 0, cost: null, full: inPrevFull.checked, gap: false, start: true, note: 'Startpunkt aus Tageskilometern', created: Date.now() - 1 }
+    : null;
+  openConfirm(v, candidate, mode, start);
 });
+
 
 // ---------------------------------------------------------------------
 // Prüf-Dialog: "Stimmt das so?"
 // ---------------------------------------------------------------------
 const confirmDlg = $('#confirmDlg');
-function openConfirm(v, cand, mode) {
-  const entries = store.entriesFor(v.id);
+function openConfirm(v, cand, mode, start = null) {
+  const entries = start ? [...store.entriesFor(v.id), start] : store.entriesFor(v.id);
   const p = preview(v, entries, cand);
+  const odoDerived = mode === 'trip' && !start && !!p.prev;
+  const kmDerived = mode === 'odo' && !start;
   const rows = [];
   rows.push(row('Fahrzeug', `${esc(v.name)}`));
   rows.push(row('Datum', fmtDate(cand.date)));
-  if (p.prev) rows.push(row('Vorherige Tankung', `${fmtDate(p.prev.date)} · ${fmtKm(p.prev.odo)}`));
-  rows.push(row(`km-Stand${mode === 'trip' ? ' <small>(berechnet)</small>' : ''}`, fmtKm(cand.odo), mode === 'trip'));
-  if (p.km != null) rows.push(row(`Gefahren${mode === 'odo' ? ' <small>(berechnet)</small>' : ''}`, fmtKm(p.km), mode === 'odo'));
+  if (p.prev?.start) rows.push(row('Letzte Tankung <small>(aus Tageskilometern berechnet)</small>', `${fmtKm(p.prev.odo)} <small>${p.prev.full ? 'voll' : 'teilweise'}</small>`, true));
+  else if (p.prev) rows.push(row('Vorherige Tankung', `${fmtDate(p.prev.date)} · ${fmtKm(p.prev.odo)}`));
+  rows.push(row(`km-Stand${odoDerived ? ' <small>(berechnet)</small>' : ''}`, fmtKm(cand.odo), odoDerived));
+  if (p.km != null) rows.push(row(`Gefahren${kmDerived ? ' <small>(berechnet)</small>' : ''}`, fmtKm(p.km), kmDerived));
   rows.push(row('Getankt', `${fmtL(cand.liters)} <small>${cand.full ? 'voll' : 'teilweise'}</small>`));
   if (cand.cost != null) rows.push(row('Betrag', `${fmtEur(cand.cost)} <small>${fmtPrice(p.ppl)}</small>`, false));
   if (p.cons != null) {
@@ -182,7 +230,7 @@ function openConfirm(v, cand, mode) {
   actions.className = 'dlg-actions col';
   const btns = [];
   if (!p.errors.length) btns.push(`<button type="button" class="btn primary" data-act="ok">${p.warnings.length ? 'Trotzdem korrekt – speichern' : 'Ja, stimmt – speichern'}</button>`);
-  const canGap = !p.errors.length && p.prev && !p.next;
+  const canGap = !p.errors.length && p.prev && !p.next && !start;
   if (canGap) btns.push(`<button type="button" class="btn ${p.suggestGap ? 'warn' : ''}" data-act="gap">Ich habe eine Tankung vergessen</button>`);
   btns.push(`<button type="button" class="btn" data-act="edit">Korrigieren</button>`);
   actions.innerHTML = btns.join('') + (canGap ? `<p class="muted small" style="margin:4px 0 0">„Tankung vergessen“: Die gefahrenen km werden gezählt, aber dieser Abschnitt fließt nicht in den Verbrauch ein. Du kannst die fehlende Tankung auch später mit ihrem km-Stand nachtragen.</p>` : '');
@@ -192,12 +240,12 @@ function openConfirm(v, cand, mode) {
     if (act === 'edit') { inKm.focus(); return; }
     const entry = { ...cand, vehicleId: v.id, gap: act === 'gap' };
     if (p.closesGap) store.updateEntry(p.next.id, { gap: false });
-    store.addEntry(entry);
-    const saved = store.get().entries.at(-1);
+    const added = store.addEntries(start ? [{ ...start, id: undefined }, entry] : [entry]);
+    const saved = added.at(-1);
     const after = analyze(store.entriesFor(v.id)).find(r => r.e.id === saved.id);
     resetForm();
     toast(after?.cons != null ? `Gespeichert · ${fmtCons(after.cons)}` : 'Tankung gespeichert', () => {
-      store.removeEntry(saved.id);
+      added.forEach(a => store.removeEntry(a.id));
       if (p.closesGap) store.updateEntry(p.next.id, { gap: true });
     });
     go('dash');
@@ -209,8 +257,8 @@ const row = (k, v, derived) => `<tr class="${derived ? 'derived' : ''}"><td>${k}
 const notice = (cls, ico, text) => `<div class="notice ${cls}"><span class="ico" aria-hidden="true">${ico}</span><span>${esc(text)}</span></div>`;
 
 function resetForm() {
-  inKm.value = ''; inLiters.value = ''; inCost.value = ''; inNote.value = '';
-  inFull.checked = true; inDate.value = today();
+  inKm.value = ''; inKm2.value = ''; inLiters.value = ''; inCost.value = ''; inNote.value = '';
+  inFull.checked = true; inPrevFull.checked = true; inDate.value = today();
   $('#moreDetails').open = false;
   updateHints();
 }
@@ -369,11 +417,11 @@ function renderCompare(box) {
   const s = store.get();
   const from = rangeStart();
   const data = s.vehicles.map(v => ({ v, st: stats(store.entriesFor(v.id), from), color: vColor(v.id) }));
-  const legend = `<div class="legend">${data.map(d => `<span><i style="background:${d.color}"></i>${esc(d.v.name)}</span>`).join('')}</div>`;
+  const legend = `<div class="legend">${data.filter(d => d.st.consSeries.length).map(d => `<span><i style="background:${d.color}"></i>${esc(d.v.name)}</span>`).join('')}</div>`;
   const legendBox = `<div class="legend">${data.map(d => `<span><i class="box" style="background:${d.color}"></i>${esc(d.v.name)}</span>`).join('')}</div>`;
   const tr = (label, f) => `<tr><td>${label}</td>${data.map(d => `<td>${f(d.st)}</td>`).join('')}</tr>`;
   box.innerHTML = `
-    <div class="card">
+    <div class="card" style="overflow-x:auto">
       <table class="cmp-table">
         <thead><tr><th></th>${data.map(d => `<th><span class="dot" style="background:${d.color}"></span>${esc(d.v.name)}</th>`).join('')}</tr></thead>
         <tbody>
@@ -438,6 +486,14 @@ function renderList() {
   for (const r of rows) {
     const mk = r.e.date.slice(0, 7);
     if (mk !== month) { month = mk; html += `<div class="month-head">${fmtMonthLong(mk)}</div>`; }
+    if (r.e.start) {
+      html += `<button class="entry" data-id="${r.e.id}">
+          <span class="e-date">Startpunkt<span class="badge info">berechnet</span></span>
+          <span class="e-cons"><small>Start</small></span>
+          <span class="e-meta">${fmtKm(r.e.odo)} · letzte Tankung vor Nutzung der App (aus Tageskilometern)${r.e.full ? '' : ' · nicht vollgetankt'}</span>
+        </button>`;
+      continue;
+    }
     const right = r.cons != null ? `${fmtNum1(r.cons)}<small>l/100 km</small>`
       : !r.prev ? `<small>Start</small>` : r.broken ? `<small>–</small>` : !r.e.full ? `<small>Teil-<br>tankung</small>` : `<small>–</small>`;
     const badges = [!r.e.full ? '<span class="badge info">teil</span>' : '', r.e.gap ? '<span class="badge warn">Lücke davor</span>' : ''].join('');
@@ -467,6 +523,9 @@ function openEdit(id) {
   $('#edFull').checked = e.full;
   $('#edGap').checked = e.gap;
   $('#editError').textContent = '';
+  $('#editTitle').textContent = e.start ? 'Startpunkt bearbeiten' : 'Tankung bearbeiten';
+  $('#edFull').nextElementSibling.nextElementSibling.textContent = e.start ? 'Damals wurde vollgetankt' : 'Vollgetankt';
+  $('#edGap').closest('label').hidden = !!e.start;
   editDlg.showModal();
 }
 $('#edCancel').addEventListener('click', () => editDlg.close());
@@ -476,7 +535,8 @@ $('#editForm').addEventListener('submit', ev => {
   const costRaw = $('#edCost').value.trim(), cost = costRaw ? parseNum(costRaw) : null;
   const err = $('#editError');
   if (!(odo > 0)) return (err.textContent = 'Ungültiger km-Stand.');
-  if (!(liters > 0)) return (err.textContent = 'Ungültige Literangabe.');
+  const isStart = store.get().entries.find(x => x.id === editId)?.start;
+  if (!(liters > 0) && !(isStart && liters === 0)) return (err.textContent = 'Ungültige Literangabe.');
   if (costRaw && !isFinite(cost)) return (err.textContent = 'Ungültiger Betrag.');
   if (!$('#edDate').value) return (err.textContent = 'Bitte ein Datum angeben.');
   store.updateEntry(editId, { date: $('#edDate').value, odo, liters, cost, note: $('#edNote').value.trim(), full: $('#edFull').checked, gap: $('#edGap').checked });
@@ -486,7 +546,7 @@ $('#editForm').addEventListener('submit', ev => {
 $('#edDelete').addEventListener('click', () => {
   const removed = store.removeEntry(editId);
   editDlg.close();
-  if (removed) toast('Tankung gelöscht', () => store.restoreEntry(removed));
+  if (removed) toast(removed.start ? 'Startpunkt gelöscht' : 'Tankung gelöscht', () => store.restoreEntry(removed));
 });
 
 // =====================================================================
@@ -506,8 +566,31 @@ function renderSettings() {
           <select id="f-${v.id}" data-k="fuel">${FUELS.map(f => `<option ${f === v.fuel ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
         <div class="field"><label for="t-${v.id}">Tankvolumen <small>(l, optional)</small></label><input id="t-${v.id}" data-k="tank" inputmode="decimal" value="${v.tank ?? ''}" placeholder="z. B. 50"></div>
       </div>
-      <p class="muted small" style="margin:0">Mit dem Tankvolumen erkennt die App besser, wenn eine Tankung vergessen wurde.</p>
-    </div>`).join('');
+      <div class="btn-row" style="align-items:center">
+        <p class="muted small" style="margin:0;flex:1;min-width:180px">Mit dem Tankvolumen erkennt die App besser, wenn eine Tankung vergessen wurde.</p>
+        ${s.vehicles.length > 1 ? `<button type="button" class="btn danger" data-del="${v.id}">Fahrzeug löschen</button>` : ''}
+      </div>
+    </div>`).join('') + (s.vehicles.length < MAX_VEHICLES
+    ? `<button type="button" class="btn big" id="btnAddVehicle" style="margin-bottom:14px">+ Fahrzeug hinzufügen</button>`
+    : `<p class="muted small">Maximal ${MAX_VEHICLES} Fahrzeuge möglich.</p>`);
+  $('#btnAddVehicle')?.addEventListener('click', () => {
+    const n = store.addVehicle();
+    toast(`${n.name} angelegt`);
+    const inp = $(`#n-${n.id}`);
+    inp?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    inp?.select();
+  });
+  $$('#vehicleSettings [data-del]').forEach(b => b.addEventListener('click', async () => {
+    const v = store.vehicle(b.dataset.del);
+    const count = store.entriesFor(v.id).filter(e => !e.start).length;
+    const msg = count
+      ? `„${v.name}“ und seine ${count} Tankung${count === 1 ? '' : 'en'} werden gelöscht. Das kann nicht rückgängig gemacht werden – exportiere vorher ggf. ein Backup.`
+      : `„${v.name}“ wird gelöscht.`;
+    if (await ask('Fahrzeug löschen?', msg, 'Löschen', true)) {
+      store.removeVehicle(v.id);
+      toast(`${v.name} gelöscht`);
+    }
+  }));
   $$('#vehicleSettings [data-k]').forEach(inp => inp.addEventListener('change', () => {
     const vid = inp.closest('[data-vid]').dataset.vid;
     const k = inp.dataset.k;
@@ -517,7 +600,7 @@ function renderSettings() {
     store.updateVehicle(vid, { [k]: val });
     toast('Gespeichert');
   }));
-  $('#versionInfo').textContent = `Spritbuch ${APP_VERSION} · ${s.entries.length} Tankungen gespeichert`;
+  $('#versionInfo').textContent = `Spritbuch ${APP_VERSION} · ${s.vehicles.length} Fahrzeug${s.vehicles.length === 1 ? '' : 'e'} · ${s.entries.filter(e => !e.start).length} Tankungen gespeichert`;
 }
 
 function download(name, content, type) {

@@ -105,7 +105,9 @@ export function lineChart(container, opts) {
   }
   // Direkte Endlabels (nur wenn sie sich nicht überlappen)
   const ends = dotLayers.map(d => ({ y: d.pts.at(-1)[1], x: d.pts.at(-1)[0], v: d.s.points.at(-1).value }));
-  const collide = ends.length > 1 && Math.abs(ends[0].y - ends[1].y) < 16;
+  // Bei mehr als 4 Linien oder zu engen Enden: keine Endlabels (Legende + Tooltip tragen die Werte)
+  const ys = ends.map(e => e.y).sort((a, b) => a - b);
+  const collide = ends.length > 4 || ys.some((y, i) => i > 0 && y - ys[i - 1] < 16);
   if (!collide && opts.endFmt) {
     for (const e of ends) el('text', { x: e.x + 8, y: e.y + 4, class: 'lbl' }, svg).textContent = opts.endFmt(e.v);
   }

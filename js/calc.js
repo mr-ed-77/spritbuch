@@ -67,11 +67,11 @@ export function stats(entries, fromDate = null) {
   for (const r of rows) {
     const k = monthKey(r.e.date);
     const m = months.get(k) ?? { key: k, cost: 0, liters: 0, km: 0, fills: 0 };
-    m.cost += r.e.cost ?? 0; m.liters += r.e.liters; m.km += r.km ?? 0; m.fills++;
+    m.cost += r.e.cost ?? 0; m.liters += r.e.liters; m.km += r.km ?? 0; if (!r.e.start) m.fills++;
     months.set(k, m);
   }
   return {
-    rows, all, fills: rows.length, avgCons, avgPrice, lastCons: last?.cons ?? null, lastRow: last, avgBefore,
+    rows, all, fills: rows.filter(r => !r.e.start).length, avgCons, avgPrice, lastCons: last?.cons ?? null, lastRow: last, avgBefore,
     costPer100: avgCons != null && avgPrice != null ? avgCons * avgPrice : null,
     totalCost: costSum, totalLiters: sum(rows, r => r.e.liters), distance,
     minCons: seg.length ? Math.min(...seg.map(r => r.cons)) : null,
@@ -149,7 +149,12 @@ export function preview(vehicle, entries, candidate) {
       }
     }
   }
-  if (!prev && !next) infos.push('Das ist die erste Tankung für dieses Fahrzeug. Sie dient als Startpunkt – den ersten Verbrauch gibt es ab der nächsten Volltankung.');
+  if (prev?.start) {
+    infos.push(prev.full
+      ? `Startpunkt aus deinen Tageskilometern: letzte Tankung bei ${fmtKm(prev.odo)}. Damit kann der Verbrauch schon jetzt berechnet werden.`
+      : `Startpunkt aus deinen Tageskilometern: letzte Tankung bei ${fmtKm(prev.odo)}. Weil damals nicht vollgetankt wurde, gibt es den ersten Verbrauch ab der nächsten Volltankung.`);
+    if (prev.odo < 0) errors.push('Die gefahrenen km sind größer als der km-Stand.');
+  } else if (!prev && !next) infos.push('Das ist die erste Tankung für dieses Fahrzeug. Sie dient als Startpunkt – den ersten Verbrauch gibt es ab der nächsten Volltankung.');
   else if (!candidate.full) infos.push('Teilbetankung: Der Verbrauch wird bei der nächsten Volltankung mit eingerechnet.');
   else if (row && row.cons == null && !candidate.gap && prev) infos.push('Für diesen Abschnitt kann noch kein Verbrauch berechnet werden (es fehlt eine vorherige Volltankung).');
 

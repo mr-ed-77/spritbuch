@@ -1,14 +1,15 @@
 // Spritbuch – lokale Datenhaltung (localStorage)
 const KEY = 'spritbuch.v1';
 
+export const MAX_VEHICLES = 8; // so viele Farben hat die (farbfehlsichtig geprüfte) Palette
+
 const defaultState = () => ({
   version: 1,
   vehicles: [
-    { id: 'v1', name: 'Auto 1', fuel: 'Benzin', tank: null, plate: '' },
-    { id: 'v2', name: 'Auto 2', fuel: 'Diesel', tank: null, plate: '' },
+    { id: 'v1', name: 'Mein Auto', fuel: 'Benzin', tank: null, plate: '', color: 0 },
   ],
-  entries: [],          // {id, vehicleId, date, odo, liters, cost, full, gap, note, created}
-  prefs: { vehicleId: 'v1', mode: { v1: 'odo', v2: 'odo' }, range: 12 },
+  entries: [],          // {id, vehicleId, date, odo, liters, cost, full, gap, start, note, created}
+  prefs: { vehicleId: 'v1', mode: {}, range: 12 },
 });
 
 let state = load();
@@ -28,17 +29,28 @@ function load() {
 function normalize(s) {
   const d = defaultState();
   if (!s || typeof s !== 'object') return d;
-  const vehicles = Array.isArray(s.vehicles) && s.vehicles.length ? s.vehicles : d.vehicles;
-  const entries = Array.isArray(s.entries) ? s.entries.filter(e => e && e.vehicleId && isFinite(e.odo) && isFinite(e.liters)) : [];
+  const raw = Array.isArray(s.vehicles) && s.vehicles.length ? s.vehicles.slice(0, MAX_VEHICLES) : d.vehicles;
+  // Farbe gehört zum Fahrzeug (nicht zur Position) – fehlende/doppelte Farben auffüllen
+  const used = new Set();
+  const vehicles = raw.map((v, i) => {
+    let color = Number.isInteger(v.color) && v.color >= 0 && v.color < MAX_VEHICLES && !used.has(v.color) ? v.color : null;
+    if (color == null) color = [...Array(MAX_VEHICLES).keys()].find(c => !used.has(c));
+    used.add(color);
+    return { fuel: 'Benzin', tank: null, plate: '', ...v, id: v.id || uid(), name: v.name || `Auto ${i + 1}`, color };
+  });
+  const ids = new Set(vehicles.map(v => v.id));
+  const entries = Array.isArray(s.entries) ? s.entries.filter(e => e && ids.has(e.vehicleId) && isFinite(e.odo) && isFinite(e.liters)) : [];
+  const prefs = { ...d.prefs, ...(s.prefs || {}), mode: { ...(s.prefs?.mode || {}) } };
+  if (!ids.has(prefs.vehicleId)) prefs.vehicleId = vehicles[0].id;
   return {
     version: 1,
-    vehicles: vehicles.map((v, i) => ({ ...d.vehicles[i] ?? {}, ...v })),
+    vehicles,
     entries: entries.map(e => ({
       id: e.id || uid(), vehicleId: e.vehicleId, date: e.date, odo: +e.odo, liters: +e.liters,
       cost: e.cost == null || e.cost === '' ? null : +e.cost, full: e.full !== false, gap: !!e.gap,
-      note: e.note || '', created: e.created || Date.now(),
+      start: !!e.start, note: e.note || '', created: e.created || Date.now(),
     })),
-    prefs: { ...d.prefs, ...(s.prefs || {}), mode: { ...d.prefs.mode, ...(s.prefs?.mode || {}) } },
+    prefs,
   };
 }
 
@@ -54,7 +66,29 @@ export const store = {
   subscribe: fn => (listeners.add(fn), () => listeners.delete(fn)),
   vehicle: id => state.vehicles.find(v => v.id === id),
   entriesFor: id => state.entries.filter(e => e.vehicleId === id).sort(byOdo),
-  addEntry(e) { state.entries.push({ id: uid(), created: Date.now(), ...e }); save(); },
+  addEntry(e) { const n = { created: Date.now(), ...e, id: uid() }; state.entries.push(n); save(); return n; },
+  addEntries(list) { const out = list.map(e => ({ created: Date.now(), ...e, id: uid() })); state.entries.push(...out); save(); return out; },
+  addVehicle(v = {}) {
+    if (state.vehicles.length >= MAX_VEHICLES) return null;
+    const used = new Set(state.vehicles.map(x => x.color));
+    const color = [...Array(MAX_VEHICLES).keys()].find(c => !used.has(c));
+    const names = new Set(state.vehicles.map(x => x.name));
+    let k = state.vehicles.length + 1;
+    while (names.has(`Auto ${k}`)) k++;
+    const n = { id: uid(), name: `Auto ${k}`, fuel: 'Benzin', tank: null, plate: '', ...v, color };
+    state.vehicles.push(n);
+    state.prefs.vehicleId = n.id;
+    save();
+    return n;
+  },
+  removeVehicle(id) {
+    if (state.vehicles.length <= 1) return;
+    state.vehicles = state.vehicles.filter(v => v.id !== id);
+    state.entries = state.entries.filter(e => e.vehicleId !== id);
+    delete state.prefs.mode[id];
+    if (state.prefs.vehicleId === id) state.prefs.vehicleId = state.vehicles[0].id;
+    save();
+  },
   updateEntry(id, patch) { const e = state.entries.find(x => x.id === id); if (e) Object.assign(e, patch); save(); },
   removeEntry(id) {
     const i = state.entries.findIndex(x => x.id === id);
@@ -65,7 +99,7 @@ export const store = {
   restoreEntry(e) { state.entries.push(e); save(); },
   updateVehicle(id, patch) { Object.assign(store.vehicle(id), patch); save(); },
   setPref(k, v) { state.prefs[k] = v; save(); },
-  setMode(vehicleId, mode) { state.prefs.mode[vehicleId] = mode; save(); },
+  setMode(vehicleId, mode) { state.prefs.mode[vehicleId] = mode; state.prefs.lastMode = mode; save(); },
   replaceAll(s) { state = normalize(s); save(); },
   reset() { state = defaultState(); save(); },
   exportJson: () => JSON.stringify({ app: 'spritbuch', exported: new Date().toISOString(), ...state }, null, 2),
