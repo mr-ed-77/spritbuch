@@ -11,6 +11,8 @@
   - auffällig niedriger Verbrauch oder mehr km, als eine Tankfüllung reicht → Hinweis auf eine **vergessene Tankung**
   - auffällig hoher Verbrauch, ungewöhnlicher Literpreis, mehr Liter als ins Tankvolumen passen, doppelter km-Stand, Datum passt nicht zum km-Stand
 - **Vergessene Tankungen:** Diese Tankungen lassen sich als Lücke markieren. Die gefahrenen km zählen dann weiter, verfälschen aber nicht den Durchschnitt. Trägst du die fehlende Tankung später mit ihrem km-Stand nach, schließt die App die Lücke automatisch.
+- **Sofort loslegen:** Bei der ersten Tankung eines Fahrzeugs fragt die App den km-Stand **und** die gefahrenen km seit der letzten Tankung (Tageskilometerzähler) ab. Daraus berechnet sie einen Startpunkt, damit der Verbrauch schon bei der ersten Tankung feststeht.
+- **Beliebig viele Fahrzeuge** (bis 8): Fahrzeuge legst du in den Einstellungen an, benennst sie und löschst sie dort auch wieder. Jedes Fahrzeug hat eine feste Farbe.
 - **Teilbetankungen:** Der Verbrauch wird nach der **Voll-zu-Voll-Methode** berechnet.
 - **Dashboards** pro Fahrzeug (Ø-Verbrauch, letzter Verbrauch, Kosten je 100 km, Spritpreis, km und Kosten pro Monat) und ein **Vergleich** beider Autos. Zeiträume: 6, 12 oder 24 Monate oder alles.
 - **Verlauf** mit Bearbeiten und Löschen (mit Rückgängig).
