@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Spritbuch</title>
+  <meta name="description" content="Spritbuch – Tankbuch für deine Autos: Verbrauch, Kosten und Statistiken automatisch berechnet.">
+  <meta name="theme-color" content="#1b64be" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Spritbuch">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="28" height="28">
+      <span>Spritbuch</span>
+    </div>
+    <div class="vehicle-switch" id="vehicleSwitch" role="tablist" aria-label="Fahrzeug wählen"></div>
+  </header>
+
+  <main id="app">
+    <!-- ===================== TANKEN ===================== -->
+    <section class="view" id="view-add" data-view="add" aria-labelledby="h-add">
+      <h1 id="h-add" class="sr-only">Tankung erfassen</h1>
+      <form id="addForm" class="card form" novalidate autocomplete="off">
+        <div class="last-info" id="lastInfo"></div>
+
+        <div class="field">
+          <div class="seg" role="radiogroup" aria-label="Eingabeart Kilometer">
+            <button type="button" class="seg-btn" data-mode="odo" role="radio">km-Stand</button>
+            <button type="button" class="seg-btn" data-mode="trip" role="radio">Gefahrene km</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="inKm" id="lblKm">Aktueller km-Stand</label>
+          <div class="input-unit">
+            <input id="inKm" name="km" inputmode="decimal" enterkeyhint="next" placeholder="z. B. 45 850" required>
+            <span class="unit">km</span>
+          </div>
+          <div class="hint" id="kmHint" aria-live="polite"></div>
+        </div>
+
+        <div class="row2">
+          <div class="field">
+            <label for="inLiters">Getankt</label>
+            <div class="input-unit">
+              <input id="inLiters" name="liters" inputmode="decimal" enterkeyhint="next" placeholder="0,00" required>
+              <span class="unit">l</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="inCost">Betrag <small>(optional)</small></label>
+            <div class="input-unit">
+              <input id="inCost" name="cost" inputmode="decimal" enterkeyhint="done" placeholder="0,00">
+              <span class="unit">€</span>
+            </div>
+          </div>
+        </div>
+        <div class="hint" id="priceHint" aria-live="polite"></div>
+
+        <details class="more" id="moreDetails">
+          <summary>Weitere Angaben</summary>
+          <div class="row2">
+            <div class="field">
+              <label for="inDate">Datum</label>
+              <input id="inDate" name="date" type="date" required>
+            </div>
+            <div class="field switch-field">
+              <label class="switch">
+                <input type="checkbox" id="inFull" checked>
+                <span class="switch-ui" aria-hidden="true"></span>
+                <span>Vollgetankt</span>
+              </label>
+            </div>
+          </div>
+          <div class="field">
+            <label for="inNote">Notiz</label>
+            <input id="inNote" name="note" placeholder="z. B. Urlaubsfahrt, Winterreifen …">
+          </div>
+        </details>
+
+        <div class="form-error" id="formError" role="alert"></div>
+        <button type="submit" class="btn primary big">Weiter zur Prüfung</button>
+      </form>
+    </section>
+
+    <!-- ===================== ÜBERSICHT ===================== -->
+    <section class="view" id="view-dash" data-view="dash" aria-labelledby="h-dash" hidden>
+      <h1 id="h-dash" class="sr-only">Übersicht</h1>
+      <div class="filters">
+        <div class="seg small" id="rangeSeg" role="radiogroup" aria-label="Zeitraum">
+          <button type="button" class="seg-btn" data-range="6">6 M</button>
+          <button type="button" class="seg-btn" data-range="12">12 M</button>
+          <button type="button" class="seg-btn" data-range="24">24 M</button>
+          <button type="button" class="seg-btn" data-range="0">Alles</button>
+        </div>
+      </div>
+      <div id="dashContent"></div>
+    </section>
+
+    <!-- ===================== VERLAUF ===================== -->
+    <section class="view" id="view-list" data-view="list" aria-labelledby="h-list" hidden>
+      <h1 id="h-list" class="sr-only">Verlauf</h1>
+      <div id="listContent"></div>
+    </section>
+
+    <!-- ===================== EINSTELLUNGEN ===================== -->
+    <section class="view" id="view-settings" data-view="settings" aria-labelledby="h-set" hidden>
+      <h1 id="h-set" class="section-title">Fahrzeuge</h1>
+      <div id="vehicleSettings"></div>
+
+      <h2 class="section-title">Daten</h2>
+      <div class="card stack">
+        <p class="muted">Deine Daten bleiben ausschließlich auf diesem Gerät (im Browser gespeichert). Mach ab und zu ein Backup.</p>
+        <div class="btn-row">
+          <button class="btn" id="btnExport" type="button">Backup exportieren (JSON)</button>
+          <button class="btn" id="btnCsv" type="button">Als CSV exportieren</button>
+          <label class="btn" for="fileImport">Backup importieren</label>
+          <input type="file" id="fileImport" accept="application/json,.json" hidden>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="btnDemo" type="button">Beispieldaten laden</button>
+          <button class="btn danger" id="btnReset" type="button">Alle Daten löschen</button>
+        </div>
+      </div>
+      <p class="muted center small" id="versionInfo"></p>
+    </section>
+  </main>
+
+  <nav class="bottomnav" aria-label="Hauptnavigation">
+    <button data-nav="add" aria-label="Tanken">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M7 7h5v4H7zM15 10h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg>
+      <span>Tanken</span>
+    </button>
+    <button data-nav="dash" aria-label="Übersicht">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      <span>Übersicht</span>
+    </button>
+    <button data-nav="list" aria-label="Verlauf">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      <span>Verlauf</span>
+    </button>
+    <button data-nav="settings" aria-label="Einstellungen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <span>Einstellungen</span>
+    </button>
+  </nav>
+
+  <!-- Prüf-Dialog -->
+  <dialog id="confirmDlg" aria-labelledby="confirmTitle">
+    <form method="dialog" class="dlg">
+      <h2 id="confirmTitle">Stimmt das so?</h2>
+      <div id="confirmBody"></div>
+      <div class="dlg-actions" id="confirmActions"></div>
+    </form>
+  </dialog>
+
+  <!-- Bearbeiten-Dialog -->
+  <dialog id="editDlg" aria-labelledby="editTitle">
+    <form method="dialog" class="dlg" id="editForm">
+      <h2 id="editTitle">Tankung bearbeiten</h2>
+      <div class="row2">
+        <div class="field"><label for="edDate">Datum</label><input id="edDate" type="date" required></div>
+        <div class="field"><label for="edOdo">km-Stand</label><input id="edOdo" inputmode="decimal" required></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="edLiters">Liter</label><input id="edLiters" inputmode="decimal" required></div>
+        <div class="field"><label for="edCost">Betrag €</label><input id="edCost" inputmode="decimal"></div>
+      </div>
+      <div class="field"><label for="edNote">Notiz</label><input id="edNote"></div>
+      <label class="switch"><input type="checkbox" id="edFull"><span class="switch-ui" aria-hidden="true"></span><span>Vollgetankt</span></label>
+      <label class="switch"><input type="checkbox" id="edGap"><span class="switch-ui" aria-hidden="true"></span><span>Davor wurde eine Tankung nicht erfasst</span></label>
+      <div class="form-error" id="editError" role="alert"></div>
+      <div class="dlg-actions">
+        <button type="button" class="btn danger" id="edDelete">Löschen</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" value="cancel" id="edCancel">Abbrechen</button>
+        <button type="submit" class="btn primary" id="edSave">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
