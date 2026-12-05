@@ -6,7 +6,7 @@ import {
 } from './calc.js';
 import { lineChart, columnChart, hideTip } from './charts.js';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.1.1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -213,7 +213,7 @@ function openConfirm(v, cand, mode, start = null) {
   rows.push(row(`km-Stand${odoDerived ? ' <small>(berechnet)</small>' : ''}`, fmtKm(cand.odo), odoDerived));
   if (p.km != null) rows.push(row(`Gefahren${kmDerived ? ' <small>(berechnet)</small>' : ''}`, fmtKm(p.km), kmDerived));
   rows.push(row('Getankt', `${fmtL(cand.liters)} <small>${cand.full ? 'voll' : 'teilweise'}</small>`));
-  if (cand.cost != null) rows.push(row('Betrag', `${fmtEur(cand.cost)} <small>${fmtPrice(p.ppl)}</small>`, false));
+  if (cand.cost != null) rows.push(row('Betrag', `${fmtEur(cand.cost)}<br><small>${fmtPrice(p.ppl)}</small>`, false));
   if (p.cons != null) {
     const diff = p.cons - p.expected;
     rows.push(`<tr class="result"><td>Verbrauch</td><td>${fmtCons(p.cons)}${p.expectedIsAvg ? `<br><small>${diff >= 0 ? '+' : '−'}${fmtNum1(Math.abs(diff))} ggü. Ø ${fmtNum1(p.expected)}</small>` : ''}</td></tr>`);
@@ -229,9 +229,15 @@ function openConfirm(v, cand, mode, start = null) {
   const actions = $('#confirmActions');
   actions.className = 'dlg-actions col';
   const btns = [];
-  if (!p.errors.length) btns.push(`<button type="button" class="btn primary" data-act="ok">${p.warnings.length ? 'Trotzdem korrekt – speichern' : 'Ja, stimmt – speichern'}</button>`);
   const canGap = !p.errors.length && p.prev && !p.next && !start;
-  if (canGap) btns.push(`<button type="button" class="btn ${p.suggestGap ? 'warn' : ''}" data-act="gap">Ich habe eine Tankung vergessen</button>`);
+  const gapFirst = canGap && p.suggestGap; // vermutete Lücke → das ist die naheliegende Antwort
+  const okBtn = `<button type="button" class="btn ${gapFirst ? '' : 'primary'}" data-act="ok">${gapFirst ? 'Nein, die Werte stimmen – speichern' : p.warnings.length ? 'Trotzdem korrekt – speichern' : 'Ja, stimmt – speichern'}</button>`;
+  const gapBtn = `<button type="button" class="btn ${gapFirst ? 'primary' : ''}" data-act="gap">Ich habe eine Tankung vergessen</button>`;
+  if (gapFirst) btns.push(gapBtn, okBtn);
+  else {
+    if (!p.errors.length) btns.push(okBtn);
+    if (canGap) btns.push(gapBtn);
+  }
   btns.push(`<button type="button" class="btn" data-act="edit">Korrigieren</button>`);
   actions.innerHTML = btns.join('') + (canGap ? `<p class="muted small" style="margin:4px 0 0">„Tankung vergessen“: Die gefahrenen km werden gezählt, aber dieser Abschnitt fließt nicht in den Verbrauch ein. Du kannst die fehlende Tankung auch später mit ihrem km-Stand nachtragen.</p>` : '');
   $$('button', actions).forEach(b => b.addEventListener('click', () => {
@@ -416,7 +422,10 @@ const tile = (label, value, unit, extra = '') => `<div class="tile"><div class="
 function renderCompare(box) {
   const s = store.get();
   const from = rangeStart();
-  const data = s.vehicles.map(v => ({ v, st: stats(store.entriesFor(v.id), from), color: vColor(v.id) }));
+  // Fahrzeuge ohne jede Tankung tragen nichts zum Vergleich bei
+  const withData = s.vehicles.filter(v => store.entriesFor(v.id).some(e => !e.start));
+  const data = (withData.length ? withData : s.vehicles).map(v => ({ v, st: stats(store.entriesFor(v.id), from), color: vColor(v.id) }));
+  const hiddenCount = s.vehicles.length - data.length;
   const legend = `<div class="legend">${data.filter(d => d.st.consSeries.length).map(d => `<span><i style="background:${d.color}"></i>${esc(d.v.name)}</span>`).join('')}</div>`;
   const legendBox = `<div class="legend">${data.map(d => `<span><i class="box" style="background:${d.color}"></i>${esc(d.v.name)}</span>`).join('')}</div>`;
   const tr = (label, f) => `<tr><td>${label}</td>${data.map(d => `<td>${f(d.st)}</td>`).join('')}</tr>`;
@@ -435,7 +444,7 @@ function renderCompare(box) {
           ${tr('Tankungen', st => st.fills)}
         </tbody>
       </table>
-      <p class="muted small" style="margin:8px 0 0">Verbrauch in l/100 km · Zeitraum: ${from ? `seit ${fmtDate(from)}` : 'gesamt'}</p>
+      <p class="muted small" style="margin:8px 0 0">Verbrauch in l/100 km · Zeitraum: ${from ? `seit ${fmtDate(from)}` : 'gesamt'}${hiddenCount ? ` · ${hiddenCount} Fahrzeug${hiddenCount === 1 ? '' : 'e'} ohne Tankungen ausgeblendet` : ''}</p>
     </div>
     <div class="card chart-card">
       <h3>Verbrauch im Vergleich</h3>

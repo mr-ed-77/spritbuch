@@ -1,5 +1,5 @@
 // Spritbuch – Service Worker (offline-first für die App-Hülle)
-const VERSION = 'spritbuch-v1.1.0';
+const VERSION = 'spritbuch-v1.1.1';
 const ASSETS = [
   './',
   './index.html',
@@ -32,22 +32,22 @@ self.addEventListener('message', e => {
   if (e.data === 'SKIP_WAITING') self.skipWaiting();
 });
 
-// Cache first, im Hintergrund aktualisieren (stale-while-revalidate)
+// Netz zuerst (immer aktuell), bei Offline oder schlechtem Empfang (> 3 s) aus dem Cache
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(
-    caches.open(VERSION).then(async cache => {
-      const cached = await cache.match(req, { ignoreSearch: true });
-      const network = fetch(req).then(res => {
-        if (res.ok) cache.put(req, res.clone());
-        return res;
-      }).catch(() => null);
-      if (cached) { e.waitUntil(network); return cached; }
-      const res = await network;
-      if (res) return res;
-      if (req.mode === 'navigate') return cache.match('./index.html');
-      return new Response('', { status: 504 });
-    })
-  );
+  e.respondWith((async () => {
+    const cache = await caches.open(VERSION);
+    const network = fetch(req, { cache: 'no-cache' }).then(res => {
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    }).catch(() => null);
+    const timeout = new Promise(r => setTimeout(() => r(null), 3000));
+    const fast = await Promise.race([network, timeout]);
+    if (fast) return fast;
+    const cached = await cache.match(req, { ignoreSearch: true })
+      ?? (req.mode === 'navigate' ? await cache.match('./index.html') : null);
+    if (cached) { e.waitUntil(network); return cached; }
+    return (await network) ?? new Response('', { status: 504, statusText: 'Offline' });
+  })());
 });
