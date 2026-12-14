@@ -1,5 +1,5 @@
 // Spritbuch – Service Worker (offline-first für die App-Hülle)
-const VERSION = 'spritbuch-v1.2.0';
+const VERSION = 'spritbuch-v1.3.0';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,11 @@ const ASSETS = [
   './js/store.js',
   './js/calc.js',
   './js/charts.js',
+  './js/config.js',
+  './js/merge.js',
+  './js/sync.js',
+  './js/syncui.js',
+  './datenschutz.html',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',

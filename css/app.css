@@ -305,12 +305,31 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 }
 .vehicle-switch { order: 3; }
 @media (min-width: 561px) { .help-btn { order: 4; margin-left: 0; } } /* Desktop: ganz rechts */
-.vehicle-switch[hidden] + .help-btn { margin-left: auto; }
+/* Wolke links neben der Hilfe; was davon zuerst sichtbar ist, rückt nach rechts */
+.sync-btn {
+  flex: none; position: relative; width: 40px; height: 32px; border-radius: 999px; display: grid; place-items: center; order: 2; margin-left: auto;
+  border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); cursor: pointer; padding: 0;
+}
+.sync-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.sync-btn span { position: absolute; left: 0; right: 0; top: 9px; text-align: center; font-size: .68rem; font-weight: 700; line-height: 16px; }
+.sync-btn[data-state="ok"] { color: var(--good); }
+.sync-btn[data-state="pending"], .sync-btn[data-state="run"] { color: var(--accent); }
+.sync-btn[data-state="bad"] { color: var(--bad); border-color: currentColor; }
+.sync-btn:hover { border-color: currentColor; }
+@media (min-width: 561px) { .sync-btn { order: 4; margin-left: 0; } }
+.vehicle-switch[hidden] ~ .sync-btn, .vehicle-switch[hidden] + .sync-btn[hidden] + .help-btn { margin-left: auto; }
+.sync-btn:not([hidden]) + .help-btn { margin-left: 0; }
+#syncBox p { margin: 0; }
+#syncBox a, .card p a { color: var(--accent); }
+#syncBox > :not(:first-child) { margin-top: 12px; }
 .help-btn:hover { color: var(--accent); border-color: var(--accent); }
 .help a { color: var(--accent); }
 .help p, .help li { line-height: 1.5; }
 .help ul, .help ol { padding-left: 22px; margin: 8px 0; }
 .help li + li { margin-top: 6px; }
+.help h3 { font-size: 1rem; margin: 18px 0 6px; }
+.help code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-size: .9em; overflow-wrap: anywhere; }
+.faq { scroll-margin-top: 110px; }
 .faq summary {
   cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px;
 }

@@ -24,6 +24,10 @@
       <span>Spritbuch</span>
     </div>
     <div class="vehicle-switch" id="vehicleSwitch" role="tablist" aria-label="Fahrzeug wählen"></div>
+    <button type="button" class="sync-btn" id="syncBtn" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19a5 5 0 0 1-.6-9.96A6 6 0 0 1 17.9 10.5 4.3 4.3 0 0 1 17.5 19z"/></svg>
+      <span id="syncMark" aria-hidden="true"></span>
+    </button>
     <a class="help-btn" href="#help" aria-label="Hilfe" title="Hilfe">?</a>
   </header>
 
@@ -136,9 +140,12 @@
       <h1 id="h-set" class="section-title">Fahrzeuge</h1>
       <div id="vehicleSettings"></div>
 
+      <h2 class="section-title">Synchronisation (Google Drive)</h2>
+      <div class="card" id="syncBox"></div>
+
       <h2 class="section-title">Daten</h2>
       <div class="card stack">
-        <p class="muted">Deine Daten bleiben ausschließlich auf diesem Gerät (im Browser gespeichert). Mach ab und zu ein Backup.</p>
+        <p class="muted">Deine Daten liegen auf diesem Gerät im Browser. Nur wenn du die Synchronisation einschaltest, liegt zusätzlich eine verschlüsselte Kopie in deinem Google Drive. Mach trotzdem ab und zu ein Backup.</p>
         <div class="btn-row">
           <button class="btn" id="btnExport" type="button">Backup exportieren (JSON)</button>
           <button class="btn" id="btnCsv" type="button">Als CSV exportieren</button>
@@ -261,6 +268,61 @@
         <p>Im <a href="#list">Verlauf</a> eine Tankung antippen. Du kannst alle Werte ändern oder sie löschen. Nach dem Löschen oder Speichern kannst du kurz unten auf „Rückgängig“ tippen.</p>
       </details>
 
+      <details class="card faq" id="helpSync">
+        <summary>Mehrere Geräte: Synchronisation über Google Drive</summary>
+        <p>Damit hast du auf Handy, Tablet und PC dieselben Tankungen. Die Daten liegen dafür als <strong>verschlüsselte Datei</strong> <code>spritbuch-sync.json</code> in deinem eigenen Google Drive.</p>
+
+        <h3>So verbindest du ein Gerät</h3>
+        <ol class="steps">
+          <li><a href="#settings">Einstellungen</a> öffnen und zu <strong>Synchronisation (Google Drive)</strong> gehen. Wird dort nach einer <strong>Client-ID</strong> gefragt, ist zuerst die <a href="#help" data-help="helpDriveSetup">einmalige Einrichtung</a> nötig.</li>
+          <li>Ein <strong>Passwort</strong> ausdenken, eingeben und gut aufbewahren. Es verschlüsselt die Datei und hat nichts mit deinem Google-Passwort zu tun.</li>
+          <li><strong>Mit Google Drive verbinden</strong> antippen und im Google-Fenster anmelden. Den Zugriff auf Google Drive erlauben; erscheint dafür ein Häkchen, muss es gesetzt sein.</li>
+          <li>Auf jedem weiteren Gerät wiederholen, mit <strong>demselben Google-Konto und demselben Passwort</strong>.</li>
+        </ol>
+        <p>Hat das neue Gerät schon eigene Tankungen, werden beide Stände zusammengeführt. Fahrzeuge mit <strong>gleichem Namen</strong> gelten dabei als dasselbe Auto. Benenne sie deshalb vor dem Verbinden auf beiden Geräten gleich.</p>
+
+        <h3>Im Alltag</h3>
+        <p>Die Google-Anmeldung gilt etwa eine Stunde. Tippe nach dem Öffnen der App einmal oben auf die <strong>Wolke</strong>. Danach gleicht die App von selbst ab: kurz nach jeder Änderung, beim Zurückkehren zur App und alle 5 Minuten. Ohne Netz erfasst du ganz normal weiter, übertragen wird später.</p>
+        <ul>
+          <li><strong>Wolke mit ✓</strong>: alles ist abgeglichen</li>
+          <li><strong>Wolke mit ↑</strong>: Änderungen sind noch nicht übertragen, antippen</li>
+          <li><strong>leere Wolke</strong>: nicht bei Google angemeldet, antippen</li>
+          <li><strong>Wolke mit !</strong>: der Abgleich ist fehlgeschlagen. Der Grund steht in den Einstellungen, Antippen versucht es erneut.</li>
+        </ul>
+
+        <h3>Gut zu wissen</h3>
+        <ul>
+          <li>Wurde dieselbe Tankung auf zwei Geräten geändert, gilt die <strong>neuere Änderung</strong>. Gelöschtes verschwindet auch auf den anderen Geräten.</li>
+          <li>Die App sieht in Google Drive <strong>nur die Datei, die sie selbst angelegt hat</strong>. Ohne dein Passwort kann auch Google den Inhalt nicht lesen.</li>
+          <li><strong>Trennen</strong> beendet nur den Abgleich dieses Geräts. Die Daten und die Datei in Drive bleiben.</li>
+          <li><strong>Passwort vergessen?</strong> Auf allen Geräten „Trennen“, die Datei <code>spritbuch-sync.json</code> in Google Drive löschen und mit neuem Passwort neu verbinden. Beginne mit dem Gerät, das den aktuellsten Stand hat.</li>
+        </ul>
+      </details>
+
+      <details class="card faq" id="helpDriveSetup">
+        <summary>Google Drive einmalig einrichten (für den Betreiber)</summary>
+        <p>Google verlangt für jede App eine eigene <strong>Client-ID</strong>. Sie ist kostenlos und kein Geheimnis. Das macht einmal, wer die App betreibt. Fragt die App in den Einstellungen nicht nach einer Client-ID, ist das schon erledigt.</p>
+        <ol class="steps">
+          <li>In der <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a> ein neues Projekt anlegen, z.&nbsp;B. „Spritbuch“.</li>
+          <li>Unter <strong>APIs &amp; Dienste → Bibliothek</strong> nach <strong>Google Drive API</strong> suchen und sie aktivieren.</li>
+          <li>Die <strong>Google Auth Platform</strong> öffnen und unter <strong>Branding</strong> eintragen:
+            <ul>
+              <li>App-Name: Spritbuch</li>
+              <li>Startseite: <code>https://mr-ed-77.github.io/spritbuch/</code></li>
+              <li>Datenschutzerklärung: <code>https://mr-ed-77.github.io/spritbuch/datenschutz.html</code></li>
+              <li>Autorisierte Domain: <code>mr-ed-77.github.io</code></li>
+            </ul></li>
+          <li>Unter <strong>Zielgruppe</strong> „Extern“ wählen und <strong>App veröffentlichen</strong> antippen. Sonst können sich nur eingetragene Testnutzer anmelden.</li>
+          <li>Unter <strong>Clients</strong> einen neuen Client vom Typ <strong>Webanwendung</strong> erstellen. Bei „Autorisierte JavaScript-Quellen“ <code>https://mr-ed-77.github.io</code> eintragen, ohne Pfad und ohne Schrägstrich am Ende.</li>
+          <li>Die angezeigte Client-ID (endet auf <code>.apps.googleusercontent.com</code>) kopieren und eintragen:
+            <ul>
+              <li><strong>für alle Geräte:</strong> in der Datei <code>js/config.js</code> bei <code>GOOGLE_CLIENT_ID</code>, dann veröffentlichen</li>
+              <li><strong>nur für ein Gerät:</strong> in der App unter <a href="#settings">Einstellungen</a> → Synchronisation</li>
+            </ul></li>
+        </ol>
+        <p class="muted small">Läuft die App unter einer anderen Adresse, trage überall diese Adresse ein. Änderungen in der Google-Konsole können einige Minuten brauchen, bis sie wirken.</p>
+      </details>
+
       <details class="card faq">
         <summary>Als App installieren</summary>
         <ul>
@@ -273,10 +335,11 @@
 
       <details class="card faq">
         <summary>Wo sind meine Daten? (Datenschutz &amp; Backup)</summary>
-        <p>Alle Daten bleiben <strong>nur auf deinem Gerät</strong> im Speicher des Browsers. Es gibt keinen Server, kein Konto und kein Tracking.</p>
-        <p>Das heißt aber auch: Löschst du die Browserdaten oder wechselst das Handy, sind die Daten weg. Erstelle daher ab und zu unter <a href="#settings">Einstellungen</a> ein <strong>Backup (JSON)</strong>. Mit „Backup importieren“ holst du es auf jedem Gerät zurück, so kannst du auch auf ein neues Handy umziehen.</p>
+        <p>Alle Daten bleiben <strong>auf deinem Gerät</strong> im Speicher des Browsers. Es gibt keinen Server, kein Konto und kein Tracking. Nur wenn du die <a href="#help" data-help="helpSync">Synchronisation</a> einschaltest, liegt zusätzlich eine verschlüsselte Kopie in deinem eigenen Google Drive.</p>
+        <p>Ohne Synchronisation heißt das aber auch: Löschst du die Browserdaten oder wechselst das Handy, sind die Daten weg. Erstelle daher ab und zu unter <a href="#settings">Einstellungen</a> ein <strong>Backup (JSON)</strong>. Mit „Backup importieren“ holst du es auf jedem Gerät zurück, so kannst du auch auf ein neues Handy umziehen.</p>
         <p>Der <strong>CSV-Export</strong> lässt sich direkt in Excel oder LibreOffice öffnen.</p>
-        <p class="muted small">Die Daten werden nicht zwischen Geräten synchronisiert. Auf dem Handy und am PC hast du also jeweils eigene Daten.</p>
+        <p class="muted small">Ein Import ersetzt die vorhandenen Daten. Ist das Gerät mit Google Drive verbunden, gilt das auch für deine anderen Geräte.</p>
+        <p><a href="datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a></p>
       </details>
 
       <details class="card faq">

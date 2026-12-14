@@ -7,7 +7,7 @@
 <p align="center">
   <strong>Das einfache Tankbuch für deine Autos.</strong><br>
   Tankungen in Sekunden erfassen, den Verbrauch automatisch berechnen lassen, Kosten im Blick behalten.<br>
-  Läuft offline, lässt sich installieren, ohne Konto und ohne Server.
+  Läuft offline, lässt sich installieren, ohne eigenen Server. Auf Wunsch mit Abgleich über dein Google Drive.
 </p>
 
 <p align="center">
@@ -28,6 +28,7 @@
 - [So funktioniert's](#so-funktionierts)
 - [Installation als App](#installation-als-app)
 - [Wie wird gerechnet?](#wie-wird-gerechnet)
+- [Synchronisation über Google Drive](#synchronisation-über-google-drive)
 - [Daten & Datenschutz](#daten--datenschutz)
 - [Screenshots](#screenshots)
 - [Für Entwickler](#für-entwickler)
@@ -49,7 +50,8 @@
 | 📊 **Dashboards** | Ø-Verbrauch, letzter Verbrauch, Kosten je 100 km, Ø-Spritpreis, Fahrleistung und Tankkosten, dazu Diagramme mit Tooltips und ein **Vergleich** aller Fahrzeuge. Zeitraum: 6, 12 oder 24 Monate oder alles. |
 | 📝 **Verlauf** | Alle Tankungen nach Monaten gruppiert. Tankungen bearbeiten oder löschen, mit „Rückgängig“. |
 | 📴 **Offline & installierbar** | Als PWA auf Android, iOS und Desktop installierbar. Funktioniert auch im Funkloch an der Tankstelle. |
-| 🔒 **Privat** | Alle Daten bleiben auf deinem Gerät. Backup und Wiederherstellung per JSON, Export als CSV für Excel. |
+| ☁️ **Synchronisation** | Optionaler Abgleich zwischen Handy, Tablet und PC über eine **verschlüsselte Datei im eigenen Google Drive**. |
+| 🔒 **Privat** | Alle Daten bleiben auf deinem Gerät, solange du die Synchronisation nicht einschaltest. Backup und Wiederherstellung per JSON, Export als CSV für Excel. |
 | 🌗 **Hell & dunkel** | Folgt automatisch der Einstellung deines Geräts. |
 | ❓ **Hilfe eingebaut** | Eine ausführliche Anleitung direkt in der App (das „?“ oben rechts). |
 
@@ -109,11 +111,34 @@ Verbrauch [l/100 km] = Liter seit der letzten Volltankung ÷ gefahrene km × 100
 
 ---
 
+## Synchronisation über Google Drive
+
+**Einstellungen → Synchronisation (Google Drive)**: Passwort für die Sync-Datei festlegen → **Mit Google Drive verbinden**. Auf jedem weiteren Gerät mit demselben Google-Konto und demselben Passwort wiederholen.
+
+- Alle Daten liegen als **eine verschlüsselte Datei** `spritbuch-sync.json` in deinem Google Drive (AES-GCM, Schlüssel per PBKDF2 aus dem Passwort). Ohne Passwort ist sie nicht lesbar.
+- Die App nutzt nur den Zugriff `drive.file`: Sie sieht ausschließlich Dateien, die sie selbst angelegt hat.
+- Die Google-Anmeldung gilt etwa eine Stunde. Nach dem Öffnen der App einmal oben auf die **Wolke** tippen, danach läuft der Abgleich automatisch: kurz nach Änderungen, beim Zurückkehren zur App und alle 5 Minuten.
+- Je Fahrzeug und Tankung gewinnt der **neuere Stand**. Gelöschtes wird als Löschvermerk 400 Tage mitgeführt, damit es nicht von einem anderen Gerät zurückkommt.
+- Beim ersten Verbinden gelten Fahrzeuge mit **gleichem Namen** als dasselbe Auto.
+- **Backup importieren** gilt als neueste Änderung und wird an alle verbundenen Geräte verteilt. **Alle Daten löschen** und **Beispieldaten laden** trennen die Synchronisation, die Datei in Drive bleibt unverändert.
+
+### Google Drive einrichten (einmalig, nur für den Betreiber der App)
+
+Die App braucht eine eigene Google-OAuth-Client-ID. Sie ist öffentlich und kein Geheimnis.
+
+1. In der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt anlegen und die **Google Drive API** aktivieren.
+2. **Google Auth Platform → Branding:** App-Name, Startseite (`https://<name>.github.io/spritbuch/`), Datenschutzerklärung (`…/spritbuch/datenschutz.html`) und autorisierte Domain (`<name>.github.io`) eintragen.
+3. **Zielgruppe:** „Extern“ wählen und **App veröffentlichen**.
+4. **Clients → Client erstellen → Webanwendung.** Unter „Autorisierte JavaScript-Quellen“ `https://<name>.github.io` und für die Entwicklung `http://localhost:8791` eintragen.
+5. Die Client-ID (`….apps.googleusercontent.com`) in `js/config.js` bei `GOOGLE_CLIENT_ID` eintragen und pushen. Alternativ in der App unter Einstellungen eintragen (gilt dann nur für dieses Gerät).
+
+---
+
 ## Daten & Datenschutz
 
-- Alle Daten liegen **ausschließlich lokal** im Browser (`localStorage`). Es gibt keinen Server, kein Konto, kein Tracking und keine Cookies.
+- Alle Daten liegen **lokal** im Browser (`localStorage`). Es gibt keinen eigenen Server, kein Konto und kein Tracking. Einzige Ausnahme ist die optionale, verschlüsselte [Synchronisation](#synchronisation-über-google-drive) ins **eigene** Google Drive. Details: [`datenschutz.html`](datenschutz.html)
 - Die App fordert beim Browser „dauerhaften Speicher“ an, damit die Daten nicht automatisch aufgeräumt werden.
-- Löschst du die Browserdaten oder wechselst du das Gerät, sind die Daten weg. Erstelle daher regelmäßig unter **Einstellungen → Backup exportieren** eine JSON-Sicherung. Über **Backup importieren** stellst du sie wieder her, auch auf einem neuen Gerät.
+- Ohne Synchronisation gilt: Löschst du die Browserdaten oder wechselst du das Gerät, sind die Daten weg. Erstelle daher regelmäßig unter **Einstellungen → Backup exportieren** eine JSON-Sicherung. Über **Backup importieren** stellst du sie wieder her, auch auf einem neuen Gerät.
 - **CSV-Export** (Semikolon-getrennt, deutsches Zahlenformat) für Excel und LibreOffice.
 
 ---
@@ -148,6 +173,11 @@ js/app.js               Oberfläche: Eingabe, Prüf-Dialog, Dashboards, Verlauf,
 js/calc.js              Verbrauchsberechnung, Plausibilitätsprüfung, Zahlen-Parsing & Formatierung
 js/charts.js            SVG-Linien- und Säulendiagramme mit Hover-Tooltips
 js/store.js             Datenhaltung (localStorage), Fahrzeuge, Migration
+js/merge.js             Zusammenführen zweier Datenstände (Synchronisation)
+js/sync.js              Google Drive: Anmeldung, Verschlüsselung, Abgleich
+js/syncui.js            Wolke in der Titelleiste, Abschnitt in den Einstellungen
+js/config.js            Google-OAuth-Client-ID
+datenschutz.html        Datenschutzerklärung (für die Google-Anmeldung)
 icons/                  App-Icons (SVG + PNG, inkl. maskable)
 docs/screenshots/       Bilder für diese README
 ```
@@ -170,7 +200,7 @@ Danach http://localhost:8791 öffnen.
 
 ```jsonc
 {
-  "vehicles": [{ "id": "v1", "name": "Golf", "fuel": "Benzin", "tank": 50, "plate": "", "color": 0 }],
+  "vehicles": [{ "id": "v1", "name": "Golf", "fuel": "Benzin", "tank": 50, "plate": "", "color": 0, "u": 0 }],
   "entries": [{
     "id": "…", "vehicleId": "v1", "date": "2026-12-05",
     "odo": 67298,        // km-Stand
@@ -179,8 +209,12 @@ Danach http://localhost:8791 öffnen.
     "full": true,        // vollgetankt?
     "gap": false,        // davor wurde eine Tankung vergessen
     "start": false,      // berechneter Startpunkt (aus Tageskilometern), keine echte Tankung
-    "note": ""
+    "note": "",
+    "created": 1796428800000,
+    "u": 1796428800000   // zuletzt geändert (für die Synchronisation)
   }],
+  "deleted": { "e:<id>": 1796428800000 },  // Löschvermerke (v: Fahrzeug, e: Tankung)
+  "changedAt": 1796428800000,
   "prefs": { "vehicleId": "v1", "mode": { "v1": "odo" }, "range": 12 }
 }
 ```
@@ -202,7 +236,7 @@ Fehler gefunden oder eine Idee? Gerne als [Issue](https://github.com/mr-ed-77/sp
 ## FAQ
 
 **Kann ich meine Daten auf mehreren Geräten nutzen?**
-Nicht automatisch, weil es bewusst keinen Server gibt. Exportiere ein Backup auf dem einen Gerät und importiere es auf dem anderen.
+Ja, mit der [Synchronisation über Google Drive](#synchronisation-über-google-drive). Ohne Synchronisation exportierst du ein Backup auf dem einen Gerät und importierst es auf dem anderen.
 
 **Funktioniert die App für Elektroautos?**
 Spritbuch ist für Liter ausgelegt. Für Autogas (LPG) funktioniert es genauso. Für kWh ist es derzeit nicht gedacht.

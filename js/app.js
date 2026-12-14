@@ -5,8 +5,10 @@ import {
   fmtKm, fmtL, fmtEur, fmtPrice, fmtCons, fmtDate, fmtMonth, fmtMonthLong, fmtNum0, fmtNum1, fmtNum2,
 } from './calc.js';
 import { lineChart, columnChart, hideTip } from './charts.js';
+import { disconnect, getStatus as syncStatus } from './sync.js';
+import { initSync, renderSync } from './syncui.js';
 
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,6 +36,16 @@ function go(v) {
 }
 $$('.bottomnav button').forEach(b => b.addEventListener('click', () => go(b.dataset.nav)));
 window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && v !== view && $(`[data-view="${v}"]`)) go(v); });
+
+// Links wie <a href="#help" data-help="helpSync"> öffnen direkt den passenden Hilfe-Abschnitt
+document.addEventListener('click', e => {
+  const id = e.target.closest('[data-help]')?.dataset.help;
+  if (!id) return;
+  e.preventDefault();
+  go('help');
+  $('#' + id).open = true;
+  $('#' + id).scrollIntoView({ block: 'start' });
+});
 
 function render() {
   renderVehicleSwitch();
@@ -584,6 +596,7 @@ function renderSettings() {
     : `<p class="muted small">Maximal ${MAX_VEHICLES} Fahrzeuge möglich.</p>`);
   $('#btnAddVehicle')?.addEventListener('click', () => {
     const n = store.addVehicle();
+    if (!n) return;
     toast(`${n.name} angelegt`);
     const inp = $(`#n-${n.id}`);
     inp?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -592,8 +605,9 @@ function renderSettings() {
   $$('#vehicleSettings [data-del]').forEach(b => b.addEventListener('click', async () => {
     const v = store.vehicle(b.dataset.del);
     const count = store.entriesFor(v.id).filter(e => !e.start).length;
+    const where = syncStatus().configured ? ' auf allen verbundenen Geräten' : '';
     const msg = count
-      ? `„${v.name}“ und seine ${count} Tankung${count === 1 ? '' : 'en'} werden gelöscht. Das kann nicht rückgängig gemacht werden – exportiere vorher ggf. ein Backup.`
+      ? `„${v.name}“ und seine ${count} Tankung${count === 1 ? '' : 'en'} werden${where} gelöscht. Das kann nicht rückgängig gemacht werden – exportiere vorher ggf. ein Backup.`
       : `„${v.name}“ wird gelöscht.`;
     if (await ask('Fahrzeug löschen?', msg, 'Löschen', true)) {
       store.removeVehicle(v.id);
@@ -605,7 +619,7 @@ function renderSettings() {
     const k = inp.dataset.k;
     let val = inp.value.trim();
     if (k === 'tank') { const n = parseNum(val); val = n > 0 ? n : null; }
-    if (k === 'name' && !val) { inp.value = store.vehicle(vid).name; return; }
+    if (k === 'name' && !val) { inp.value = store.vehicle(vid)?.name ?? ''; return; }
     store.updateVehicle(vid, { [k]: val });
     toast('Gespeichert');
   }));
@@ -636,8 +650,9 @@ $('#fileImport').addEventListener('change', async ev => {
   try {
     const data = JSON.parse(await file.text());
     if (!Array.isArray(data.entries) || !Array.isArray(data.vehicles)) throw new Error('Kein Spritbuch-Backup');
-    if (await ask('Backup importieren?', `Das Backup enthält ${data.entries.length} Tankungen. Deine aktuellen Daten werden dabei ersetzt.`, 'Importieren')) {
-      store.replaceAll(data);
+    const connected = syncStatus().configured;
+    if (await ask('Backup importieren?', `Das Backup enthält ${data.entries.length} Tankungen. Deine aktuellen Daten werden dabei ersetzt${connected ? ', auch auf allen verbundenen Geräten' : ''}.`, 'Importieren')) {
+      store.replaceAll(data, connected);
       toast('Backup importiert');
     }
   } catch (e) {
@@ -645,7 +660,11 @@ $('#fileImport').addEventListener('change', async ev => {
   }
 });
 $('#btnReset').addEventListener('click', async () => {
-  if (await ask('Alle Daten löschen?', 'Alle Tankungen und Fahrzeugeinstellungen werden von diesem Gerät gelöscht. Das kann nicht rückgängig gemacht werden – exportiere vorher ein Backup.', 'Endgültig löschen', true)) {
+  const text = syncStatus().configured
+    ? 'Alle Tankungen und Fahrzeugeinstellungen werden von diesem Gerät gelöscht. Die Synchronisation wird dabei getrennt. Die Datei in Google Drive und deine anderen Geräte bleiben unverändert.'
+    : 'Alle Tankungen und Fahrzeugeinstellungen werden von diesem Gerät gelöscht. Das kann nicht rückgängig gemacht werden – exportiere vorher ein Backup.';
+  if (await ask('Alle Daten löschen?', text, 'Endgültig löschen', true)) {
+    disconnect();
     store.reset();
     toast('Alle Daten gelöscht');
   }
@@ -653,7 +672,9 @@ $('#btnReset').addEventListener('click', async () => {
 $('#btnDemo').addEventListener('click', loadDemo);
 
 async function loadDemo() {
-  if (store.get().entries.length && !(await ask('Beispieldaten laden?', 'Deine vorhandenen Tankungen werden dabei ersetzt.', 'Ersetzen', true))) return;
+  const connected = syncStatus().configured;
+  if ((connected || store.get().entries.length) && !(await ask('Beispieldaten laden?', `Deine vorhandenen Tankungen werden dabei auf diesem Gerät ersetzt.${connected ? ' Die Synchronisation wird getrennt. Die Datei in Google Drive und deine anderen Geräte bleiben unverändert.' : ''}`, 'Ersetzen', true))) return;
+  disconnect(); // Beispieldaten gehören nicht in die Sync-Datei
   store.replaceAll(demoData());
   toast('Beispieldaten geladen');
   go('dash');
@@ -668,7 +689,7 @@ function demoData() {
     let odo = odo0;
     const d = new Date(); d.setMonth(d.getMonth() - 18);
     let i = 0, deficit = 0;
-    entries.push({ id: uid(), vehicleId: vid, date: d.toISOString().slice(0, 10), odo, liters: tank * 0.8, cost: +(tank * 0.8 * priceBase).toFixed(2), full: true, gap: false, note: '', created: Date.now() });
+    entries.push({ id: 'demo-' + uid(), vehicleId: vid, date: d.toISOString().slice(0, 10), odo, liters: tank * 0.8, cost: +(tank * 0.8 * priceBase).toFixed(2), full: true, gap: false, note: '', created: Date.now() });
     while (true) {
       const km = Math.round(kmPer * (0.7 + rnd() * 0.5));
       d.setDate(d.getDate() + Math.round(km / (kmPer / 16) * (0.8 + rnd() * 0.4)));
@@ -685,7 +706,7 @@ function demoData() {
       const liters = +(partial ? used * 0.5 : used + deficit).toFixed(2);
       deficit = partial ? used * 0.5 : 0;
       const ppl = priceBase + Math.sin(i / 3) * 0.08 + (rnd() - 0.5) * 0.1;
-      entries.push({ id: uid(), vehicleId: vid, date: d.toISOString().slice(0, 10), odo, liters, cost: +(liters * ppl).toFixed(2), full: !partial, gap: skip, note: skip ? 'Tankung vergessen' : '', created: Date.now() + i });
+      entries.push({ id: 'demo-' + uid(), vehicleId: vid, date: d.toISOString().slice(0, 10), odo, liters, cost: +(liters * ppl).toFixed(2), full: !partial, gap: skip, note: skip ? 'Tankung vergessen' : '', created: Date.now() + i });
     }
   };
   mk('v1', 48210, 7.1, 50, 520, 1.78, 9, 15);
@@ -710,13 +731,20 @@ function toast(msg, undo, actionLabel = 'Rückgängig') {
   if (undo) $('button', t).addEventListener('click', () => { undo(); t.classList.remove('show'); });
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), undo ? 6000 : 2500);
+  toastTimer = setTimeout(() => t.classList.remove('show'), undo ? 6000 : Math.max(2500, msg.length * 60));
 }
 
 // =====================================================================
 // Start
 // =====================================================================
-store.subscribe(() => render());
+store.subscribe(({ external } = {}) => {
+  // Kommen Daten aus dem Abgleich, während jemand Fahrzeugdaten eintippt, erst danach neu zeichnen
+  const typing = document.activeElement?.closest?.('#vehicleSettings [data-k]');
+  if (external && view === 'settings' && typing) typing.addEventListener('blur', () => setTimeout(render), { once: true });
+  else render();
+  renderSync();
+});
+initSync({ ask, toast });
 let resizeTimer;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => view === 'dash' && renderDash(), 150); });
 document.addEventListener('scroll', hideTip, { passive: true });
