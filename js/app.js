@@ -8,7 +8,7 @@ import { lineChart, columnChart, hideTip } from './charts.js';
 import { disconnect, getStatus as syncStatus } from './sync.js';
 import { initSync, renderSync } from './syncui.js';
 
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.3.1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
